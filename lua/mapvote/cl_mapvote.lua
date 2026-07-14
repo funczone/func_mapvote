@@ -159,8 +159,11 @@ function PANEL:Init()
         draw.RoundedBox(4, 0, 0, w, h, Color(255, 50, 50, 200))
     end
     self.minimButton.DoClick = function()
-        chat.AddText("To re-open the map vote, click the [+] button in the top right, or type !openmapvote")
-        self:SetVisible(false)
+		if not self.closeWarning then
+            chat.AddText("To re-open the map vote, click the [+] button in the top right, or type !openmapvote")
+			self.closeWarning = true
+        end
+		self:SetVisible(false)
         self.maximButton:SetVisible(true)
         self.minimButton:SetVisible(false)
     end
