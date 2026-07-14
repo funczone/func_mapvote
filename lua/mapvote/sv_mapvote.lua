@@ -3,6 +3,7 @@ MapVote.Forced = {}
 util.AddNetworkString("RAM_MapVoteStart")
 util.AddNetworkString("RAM_MapVoteUpdate")
 util.AddNetworkString("RAM_MapVoteCancel")
+util.AddNetworkString("RAM_MapVoteOpenUI")
 util.AddNetworkString("RTV_Delay")
 util.AddNetworkString("RAM_Init")
 
@@ -11,7 +12,7 @@ net.Receive("RAM_MapVoteUpdate", function(len, ply)
         local update_type = net.ReadUInt(3)
         if update_type == MapVote.UPDATE_VOTE then
             local map_id = net.ReadUInt(32)
-            if MapVote.CurrentMaps[map_id] then
+            if(MapVote.CurrentMaps[map_id] or map_id == MapVote.RandomMapID) then
                 MapVote.Votes[ply:SteamID()] = map_id
                 net.Start("RAM_MapVoteUpdate")
                     net.WriteUInt(MapVote.UPDATE_VOTE, 3)
@@ -229,6 +230,10 @@ function MapVote.Start(length, current, limit)
             net.WriteUInt(winner, 32)
         net.Broadcast()
 
+        if(winner == MapVote.RandomMapID) then
+            winner = math.random(#MapVote.CurrentMaps)
+        end
+
         local map = MapVote.CurrentMaps[winner]
 
         timer.Simple(4, function()
@@ -259,3 +264,12 @@ function MapVote.Cancel()
         timer.Remove("RAM_MapVote")
     end
 end
+
+
+hook.Remove("PlayerSay", "mapvote_playersay")
+hook.Add("PlayerSay", "mapvote_playersay", function(ply, text)
+    if(string.lower(text) != "!openmapvote") then return end
+
+    net.Start("RAM_MapVoteOpenUI")
+    net.Send(ply)
+end)

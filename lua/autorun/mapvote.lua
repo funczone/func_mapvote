@@ -9,6 +9,8 @@ MapVote.Color = Color(255, 118, 20)
 MapVote.UPDATE_VOTE = 1
 MapVote.UPDATE_WIN = 3
 
+MapVote.RandomMapID = 4294967295
+
 -- Use this function to give certain players more voting power.
 function MapVote.HasExtraVotePower(ply)
     --[[

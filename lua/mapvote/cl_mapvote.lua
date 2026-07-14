@@ -159,6 +159,7 @@ function PANEL:Init()
         draw.RoundedBox(4, 0, 0, w, h, Color(255, 50, 50, 200))
     end
     self.minimButton.DoClick = function()
+        chat.AddText("To re-open the map vote, click the [+] button in the top right, or type !openmapvote")
         self:SetVisible(false)
         self.maximButton:SetVisible(true)
         self.minimButton:SetVisible(false)
@@ -297,51 +298,75 @@ function PANEL:Think()
     self.countDown:CenterHorizontal()
 end
 
+function PANEL:GetButtonHeight()
+    return 24
+end
+
+function PANEL:GetButtonWidth()
+    return 285 + (math.Clamp(300, 0, ScrW() - 640) / 2)
+end
+
+function PANEL:CreateButton(ID, text)
+    local button = vgui.Create("DButton", self.mapList)
+    button.ID = ID
+    button:SetText(text)
+
+    button.DoClick = function()
+        if MapVote.Previews.Enabled then
+            local previewurl = MapVote.Previews.URL .. text .. "." .. MapVote.Previews.ImageExtension
+            self.mapPreview:RunJavascript("document.getElementById('preview').src = '" .. previewurl .. "'")
+        end
+
+        net.Start("RAM_MapVoteUpdate")
+            net.WriteUInt(MapVote.UPDATE_VOTE, 3)
+            net.WriteUInt(button.ID, 32)
+        net.SendToServer()
+    end
+
+    do
+        local Paint = button.Paint
+        button.Paint = function(s, w, h)
+            local col = Color(255, 255, 255, 10)
+
+            if(button.bgColor) then
+                col = button.bgColor
+            end
+
+            draw.RoundedBox(4, 0, 0, w, h, col)
+            Paint(s, w, h)
+        end
+    end
+
+    button:SetTextColor(color_white)
+    button:SetContentAlignment(4)
+    button:SetTextInset(8, 0)
+    button:SetFont("RAM_VoteFont")
+
+    button:SetDrawBackground(false)
+    button:SetTall(self:GetButtonHeight())
+    button:SetWide(self:GetButtonWidth())
+    button.NumVotes = 0
+
+    return button
+end
+
+function PANEL:CreateSpacer(width)
+    local spacer = vgui.Create("Panel", self.mapList)
+    spacer:SetTall(self:GetButtonHeight())
+    spacer:SetWide(width)
+    return spacer
+end
+
 function PANEL:SetMaps(maps)
     self.mapList:Clear()
 
+    local buttonWidth = self:GetButtonWidth()
+    self.mapList:AddItem(self:CreateSpacer(buttonWidth / 2))
+    self.mapList:AddItem(self:CreateButton(MapVote.RandomMapID, "Random Map"))
+    self.mapList:AddItem(self:CreateSpacer(buttonWidth / 2))
+
     for k, v in RandomPairs(maps) do
-        local button = vgui.Create("DButton", self.mapList)
-        button.ID = k
-        button:SetText(v)
-
-        button.DoClick = function()
-            if MapVote.Previews.Enabled then
-                local previewurl = MapVote.Previews.URL .. v .. "." .. MapVote.Previews.ImageExtension
-                self.mapPreview:RunJavascript("document.getElementById('preview').src = '" .. previewurl .. "'")
-            end
-
-            net.Start("RAM_MapVoteUpdate")
-                net.WriteUInt(MapVote.UPDATE_VOTE, 3)
-                net.WriteUInt(button.ID, 32)
-            net.SendToServer()
-        end
-
-        do
-            local Paint = button.Paint
-            button.Paint = function(s, w, h)
-                local col = Color(255, 255, 255, 10)
-                if button.bgColor then
-                    col = button.bgColor
-                end
-
-                draw.RoundedBox(4, 0, 0, w, h, col)
-                Paint(s, w, h)
-            end
-        end
-
-        button:SetTextColor(color_white)
-        button:SetContentAlignment(4)
-        button:SetTextInset(8, 0)
-        button:SetFont("RAM_VoteFont")
-
-        local extra = math.Clamp(300, 0, ScrW() - 640)
-
-        button:SetPaintBackground(false)
-        button:SetTall(24)
-        button:SetWide(285 + (extra / 2))
-        button.NumVotes = 0
-
+        local button = self:CreateButton(k, v)
         self.mapList:AddItem(button)
     end
 end
@@ -358,10 +383,15 @@ function PANEL:Paint()
     surface.DrawRect(0, 0, ScrW(), ScrH())
 end
 
-function PANEL:Flash(id)
+function PANEL:Show()
     self:SetVisible(true)
+end
+
+function PANEL:Flash(id)
+    self:Show()
 
     local bar = self:GetMapButton(id)
+
     if IsValid(bar) then
         timer.Simple(0.0, function() bar.bgColor = Color(0, 255, 255) surface.PlaySound("hl1/fvox/blip.wav") end)
         timer.Simple(0.2, function() bar.bgColor = nil end)
@@ -373,3 +403,13 @@ function PANEL:Flash(id)
 end
 
 derma.DefineControl("VoteScreen", "MapVote vote screen", PANEL, "DPanel")
+
+
+net.Receive("RAM_MapVoteOpenUI", function()
+    if(IsValid(MapVote.Panel) == false) then
+        chat.AddText("You can only use this command when a mapvote in progress.")
+        return
+    end
+
+    MapVote.Panel:Show()
+end)
